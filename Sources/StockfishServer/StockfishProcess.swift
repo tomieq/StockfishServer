@@ -1,32 +1,33 @@
 //
-//  StockfishEngine.swift
+//  StockfishProcess.swift
 //  StockfishServer
 // 
 //  Created by: tomieq on 30/03/2026
 //
 import Foundation
+import Logger
 
-struct EvaluationRequest: Codable {
-    let fen: String
-    let depth: Int
-}
-
-struct EvaluationResult: Codable {
-    let bestMove: String
-    let evaluation: Double?
-    let mateIn: Int?
-    let principalVariation: [String]
-}
-
-final class StockfishEngine {
+final class StockfishProcess {
     private let process = Process()
     private let inputPipe = Pipe()
     private let outputPipe = Pipe()
+    private let logger = Logger(StockfishProcess.self)
     
-    private let outputQueue = DispatchQueue(label: "stockfish.output")
+    private let queue = DispatchQueue(label: "stockfish.engine")
+    private let timeout: TimeInterval = 5.0
 
     init(path: String = "/usr/games/stockfish") throws {
-        process.executableURL = URL(fileURLWithPath: path)
+        try startProcess()
+    }
+    
+    deinit {
+        process.terminate()
+        kill(process.processIdentifier, SIGKILL)
+    }
+    
+    private func startProcess() throws {
+        logger.i("Starting Stockfish...")
+        process.executableURL = URL(fileURLWithPath: "/usr/games/stockfish")
         process.standardInput = inputPipe
         process.standardOutput = outputPipe
         process.standardError = Pipe()
@@ -40,18 +41,42 @@ final class StockfishEngine {
         try waitFor("readyok")
     }
     
-    deinit {
-        process.terminate()
-    }
-    
     // MARK: - Public API
     
     func evaluate(_ request: EvaluationRequest) throws -> EvaluationResult {
+        let semaphore = DispatchSemaphore(value: 0)
+        logger.i("Start evaluation for position: \(request.fen)")
+
+        try send("stop")
+        var result: Result<EvaluationResult, Error> = .failure(StockfishError.timeout)
+        
+        queue.async { [unowned self] in
+            do {
+                let value = try self.evaluateInternal(request)
+                result = .success(value)
+            } catch {
+                result = .failure(error)
+            }
+            semaphore.signal()
+        }
+        
+        let waitResult = semaphore.wait(timeout: .now() + timeout)
+        logger.i("waitResult: \(waitResult), outcome: \(result) ")
+        if waitResult == .timedOut {
+            throw StockfishError.timeout
+        }
+        
+        return try result.get()
+    }
+    
+    private func evaluateInternal(_ request: EvaluationRequest) throws -> EvaluationResult {
         try send("ucinewgame")
         try send("isready")
         try waitFor("readyok")
         
+        let maxTime = max(min(Int(timeout), request.maxSeconds), 1)
         try send("position fen \(request.fen)")
+        try send("go movetime \(Int(maxTime * 1000 - 500))")
         try send("go depth \(request.depth)")
         
         return try parseEvaluation()
@@ -100,7 +125,6 @@ final class StockfishEngine {
         var bestMove: String?
         var eval: Double?
         var mate: Int?
-        var pv: [String] = []
         
         while let line = readLine() {
             // DEBUG:
@@ -124,14 +148,6 @@ final class StockfishEngine {
                         }
                     }
                 }
-                
-                // pv
-                if let pvRange = line.range(of: " pv ") {
-                    let moves = line[pvRange.upperBound...]
-                        .split(separator: " ")
-                        .map { String($0) }
-                    pv = moves
-                }
             }
             
             if line.starts(with: "bestmove") {
@@ -151,7 +167,6 @@ final class StockfishEngine {
             bestMove: bestMove,
             evaluation: eval,
             mateIn: mate,
-            principalVariation: pv
         )
     }
 }
