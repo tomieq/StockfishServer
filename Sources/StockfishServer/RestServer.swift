@@ -37,6 +37,7 @@ final class RestServer {
         }
         
         try server.start(8080, forceIPv4: true)
+        logger.i("Started server on port \(try server.port)")
         
         Process.watchSignals { [unowned self] signal in
             logger.i("Got signal \(signal)")
