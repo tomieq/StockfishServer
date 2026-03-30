@@ -6,7 +6,8 @@ import PackageDescription
 let package = Package(
     name: "StockfishServer",
     dependencies: [
-        .package(url: "https://github.com/tomieq/Logger.git", .upToNextMajor(from: "1.1.0"))
+        .package(url: "https://github.com/tomieq/Logger.git", .upToNextMajor(from: "1.1.0")),
+        .package(url: "https://github.com/tomieq/swifter.git", .upToNextMajor(from: "3.1.1"))
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
@@ -14,7 +15,8 @@ let package = Package(
         .executableTarget(
             name: "StockfishServer",
             dependencies: [
-                .product(name: "Logger", package: "Logger")
+                .product(name: "Logger", package: "Logger"),
+                .product(name: "Swifter", package: "Swifter")
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

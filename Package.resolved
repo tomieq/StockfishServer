@@ -1,5 +1,5 @@
 {
-  "originHash" : "51b403983cb710538a3e229b11091a311f055483e2c8162b77b0bc272fea3b00",
+  "originHash" : "68219324a753ede9d8f29390ca0ae241b06ea804bd556b41578d5d1496a86378",
   "pins" : [
     {
       "identity" : "logger",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "85301b460dce3c4671054a879895fa3df3bbf9fe",
         "version" : "1.1.0"
+      }
+    },
+    {
+      "identity" : "swifter",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tomieq/swifter.git",
+      "state" : {
+        "revision" : "f80410f8ad1e47db4d126faf2447f7f9a7af4bc0",
+        "version" : "3.1.1"
       }
     }
   ],
